@@ -6,10 +6,16 @@ import {
   Leaf, HeartPulse, DollarSign, Rocket,
   GraduationCap, Wrench, ShieldCheck, BarChart2, Megaphone,
   MapPin, Clock, Briefcase, Search, ExternalLink, RefreshCw,
-  Building2,
+  Building2, CheckCircle2,
 } from "lucide-react";
 import { JobsSkeleton } from "@/components/Skeleton";
 import ExitWarningModal from "@/components/ExitWarningModal";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+import {
+  collection, query, where, getDocs,
+  setDoc, doc, serverTimestamp,
+} from "firebase/firestore";
 
 /* ── Types ─────────────────────────────────────────────────── */
 
@@ -32,9 +38,13 @@ interface ExitModal {
   jobTitle: string;
   company: string;
   source: string;
+  jobId: string;
+  jobType: "live" | "learnership";
+  salary: string;
+  location: string;
 }
 
-/* ── Static learnerships (SA-specific, no external API) ──── */
+/* ── Static learnerships ─────────────────────────────────── */
 
 const learnerships = [
   { id: "l1", title: "IT Technical Support Learnership", company: "MICT SETA", type: "Learnership", location: "Gauteng", salary: "R3,500/mo stipend", skills: ["IT Support", "Networking", "Hardware"], postedDays: 3, icon: Wrench, description: "NQF Level 4 learnership in IT technical support. Gain hands-on experience while earning a nationally recognised qualification. Open to youth aged 18 to 35." },
@@ -68,8 +78,6 @@ const itemVariants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
 };
 
-/* ── Date formatter ─────────────────────────────────────────── */
-
 function postedLabel(isoDate: string): string {
   const diff = Date.now() - new Date(isoDate).getTime();
   const days = Math.floor(diff / 86_400_000);
@@ -78,17 +86,66 @@ function postedLabel(isoDate: string): string {
   return `${days}d ago`;
 }
 
-/* ── Page ────────────────────────────────────────────────────── */
+/* ── Page ────────────────────────────────────────────────── */
 
 export default function JobsPage() {
-  const [liveJobs, setLiveJobs]     = useState<LiveJob[]>([]);
-  const [apiError, setApiError]     = useState<string | null>(null);
-  const [liveLoading, setLiveLoading] = useState(true);
+  const [liveJobs, setLiveJobs]         = useState<LiveJob[]>([]);
+  const [apiError, setApiError]         = useState<string | null>(null);
+  const [liveLoading, setLiveLoading]   = useState(true);
   const [skeletonDone, setSkeletonDone] = useState(false);
+  const [activeType, setActiveType]     = useState("All");
+  const [search, setSearch]             = useState("");
+  const [exitModal, setExitModal]       = useState<ExitModal | null>(null);
 
-  const [activeType, setActiveType] = useState("All");
-  const [search, setSearch]         = useState("");
-  const [exitModal, setExitModal]   = useState<ExitModal | null>(null);
+  // Applied job IDs loaded from Firestore
+  const [appliedIds, setAppliedIds]     = useState<Set<string>>(new Set());
+  const [userId, setUserId]             = useState<string | null>(null);
+
+  /* resolve auth */
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => setUserId(u?.uid ?? null));
+    return () => unsub();
+  }, []);
+
+  /* load existing applications */
+  useEffect(() => {
+    if (!userId) return;
+    async function loadApplied() {
+      try {
+        const snap = await getDocs(
+          query(collection(db, "applications"), where("userId", "==", userId))
+        );
+        const ids = new Set<string>();
+        snap.forEach((d) => ids.add(d.data().jobId as string));
+        setAppliedIds(ids);
+      } catch (e) {
+        console.error("Failed to load applications:", e);
+      }
+    }
+    loadApplied();
+  }, [userId]);
+
+  /* save application to Firestore */
+  async function saveApplication(modal: ExitModal) {
+    if (!userId) return;
+    const docId = `${userId}_${modal.jobId}`;
+    try {
+      await setDoc(doc(db, "applications", docId), {
+        userId,
+        jobId:     modal.jobId,
+        jobTitle:  modal.jobTitle,
+        company:   modal.company,
+        location:  modal.location,
+        salary:    modal.salary,
+        type:      modal.jobType === "learnership" ? "Learnership" : "Live Job",
+        source:    modal.source,
+        appliedAt: serverTimestamp(),
+      });
+      setAppliedIds((prev) => new Set(prev).add(modal.jobId));
+    } catch (e) {
+      console.error("Failed to save application:", e);
+    }
+  }
 
   /* fetch live jobs */
   const fetchJobs = useCallback(async (q: string) => {
@@ -98,11 +155,8 @@ export default function JobsPage() {
       const params = new URLSearchParams({ what: q, where: "south africa" });
       const res = await fetch(`/api/jobs?${params.toString()}`);
       const data = await res.json();
-      if (data.error) {
-        setApiError(data.error);
-      } else {
-        setLiveJobs(data.jobs ?? []);
-      }
+      if (data.error) setApiError(data.error);
+      else setLiveJobs(data.jobs ?? []);
     } catch {
       setApiError("Could not load live jobs. Showing learnerships only.");
     } finally {
@@ -110,16 +164,11 @@ export default function JobsPage() {
     }
   }, []);
 
-  /* initial load — skeleton then fetch broad default results */
   useEffect(() => {
-    const t = setTimeout(() => {
-      setSkeletonDone(true);
-      fetchJobs("junior");   // broad default — always returns SA results
-    }, 800);
+    const t = setTimeout(() => { setSkeletonDone(true); fetchJobs("junior"); }, 800);
     return () => clearTimeout(t);
   }, [fetchJobs]);
 
-  /* debounced search — only re-fetch when user has typed something */
   useEffect(() => {
     if (!skeletonDone) return;
     const term = search.trim();
@@ -129,28 +178,22 @@ export default function JobsPage() {
 
   if (!skeletonDone) return <JobsSkeleton />;
 
-  /* filter learnerships locally */
   const filteredLearnerships = learnerships.filter((j) => {
     const matchType = activeType === "All" || activeType === "Learnership";
-    const matchSearch =
-      !search ||
+    const matchSearch = !search ||
       j.title.toLowerCase().includes(search.toLowerCase()) ||
       j.company.toLowerCase().includes(search.toLowerCase());
     return matchType && matchSearch;
   });
 
-  /* filter live jobs by type */
   const filteredLive = liveJobs.filter((j) => {
-    const matchType =
-      activeType === "All" ||
-      activeType === "Learnership"
-        ? false
-        : j.type === activeType || activeType === "All";
-    return matchType;
+    if (activeType === "Learnership") return false;
+    if (activeType === "All") return true;
+    return j.type === activeType;
   });
 
-  const showLive   = activeType !== "Learnership";
-  const showLearn  = activeType === "All" || activeType === "Learnership";
+  const showLive  = activeType !== "Learnership";
+  const showLearn = activeType === "All" || activeType === "Learnership";
   const totalShown = (showLive ? filteredLive.length : 0) + (showLearn ? filteredLearnerships.length : 0);
 
   return (
@@ -162,13 +205,12 @@ export default function JobsPage() {
           company={exitModal.company}
           source={exitModal.source}
           onClose={() => setExitModal(null)}
+          onConfirm={() => saveApplication(exitModal)}
         />
       )}
 
       <motion.div
-        initial="hidden"
-        animate="visible"
-        variants={containerVariants}
+        initial="hidden" animate="visible" variants={containerVariants}
         className="max-w-5xl mx-auto space-y-8"
       >
         {/* Header */}
@@ -221,28 +263,24 @@ export default function JobsPage() {
             <span>{apiError}</span>
             <button
               onClick={() => fetchJobs(search)}
-              className="flex items-center gap-1.5 text-xs font-medium text-yellow-700 dark:text-yellow-400 hover:underline"
+              className="flex items-center gap-1.5 text-xs font-medium hover:underline"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Retry
             </button>
           </motion.div>
         )}
 
-        {/* Live jobs section */}
+        {/* ── Live jobs ── */}
         {showLive && (
           <div className="space-y-3">
             <motion.div variants={itemVariants} className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
                 Live Jobs — South Africa
               </h2>
-              {liveLoading && (
-                <span className="text-xs text-gray-400 flex items-center gap-1.5">
-                  <RefreshCw className="w-3 h-3 animate-spin" /> Loading...
-                </span>
-              )}
-              {!liveLoading && !apiError && (
-                <span className="text-xs text-gray-400">{filteredLive.length} results from Adzuna</span>
-              )}
+              {liveLoading
+                ? <span className="text-xs text-gray-400 flex items-center gap-1.5"><RefreshCw className="w-3 h-3 animate-spin" /> Loading...</span>
+                : !apiError && <span className="text-xs text-gray-400">{filteredLive.length} results from Adzuna</span>
+              }
             </motion.div>
 
             {!liveLoading && filteredLive.length === 0 && !apiError && search.trim() && (
@@ -252,71 +290,77 @@ export default function JobsPage() {
             )}
 
             <motion.div variants={containerVariants} className="space-y-3">
-              {filteredLive.map((job) => (
-                <motion.div
-                  key={job.id}
-                  variants={itemVariants}
-                  whileHover={{ x: 2 }}
-                  className="card p-5 flex flex-col sm:flex-row gap-4"
-                >
-                  <Building2 className="w-6 h-6 text-brand-green flex-shrink-0 mt-0.5" strokeWidth={1.5} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1">
-                      <div>
-                        <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base leading-snug">
-                          {job.title}
-                        </h3>
-                        <p className="text-gray-500 text-sm flex items-center gap-1.5 mt-0.5">
-                          {job.company}
-                          <span className="text-gray-300">·</span>
-                          <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                          {job.location}
-                        </p>
+              {filteredLive.map((job) => {
+                const isApplied = appliedIds.has(job.id);
+                return (
+                  <motion.div
+                    key={job.id}
+                    variants={itemVariants}
+                    whileHover={{ x: 2 }}
+                    className="card p-5 flex flex-col sm:flex-row gap-4"
+                  >
+                    <Building2 className="w-6 h-6 text-brand-green flex-shrink-0 mt-0.5" strokeWidth={1.5} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1">
+                        <div>
+                          <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base leading-snug">
+                            {job.title}
+                          </h3>
+                          <p className="text-gray-500 text-sm flex items-center gap-1.5 mt-0.5">
+                            {job.company}
+                            <span className="text-gray-300">·</span>
+                            <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                            {job.location}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs flex-shrink-0">
+                          <span className={`font-medium ${typeColor[job.type] ?? "text-gray-500"}`}>{job.type}</span>
+                          <span className="text-gray-400 flex items-center gap-1">
+                            <Clock className="w-3 h-3" />{postedLabel(job.postedDate)}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-3 text-xs flex-shrink-0">
-                        <span className={`font-medium ${typeColor[job.type] ?? "text-gray-500"}`}>
-                          {job.type}
-                        </span>
-                        <span className="text-gray-400 flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {postedLabel(job.postedDate)}
-                        </span>
+
+                      <p className="text-gray-600 dark:text-gray-400 text-sm mt-2 line-clamp-2">
+                        {job.description}
+                      </p>
+
+                      <div className="flex items-center justify-between mt-3 gap-3">
+                        <div>
+                          <p className="text-brand-green font-semibold text-sm">{job.salary}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">{job.category}</p>
+                        </div>
+                        {isApplied ? (
+                          <div className="flex items-center gap-1.5 text-sm font-medium text-brand-green flex-shrink-0">
+                            <CheckCircle2 className="w-4 h-4" /> Applied
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setExitModal({
+                              url: job.applyUrl,
+                              jobTitle: job.title,
+                              company: job.company,
+                              source: job.source,
+                              jobId: job.id,
+                              jobType: "live",
+                              salary: job.salary,
+                              location: job.location,
+                            })}
+                            className="btn-primary text-sm px-4 py-2 flex items-center gap-2 flex-shrink-0"
+                          >
+                            Apply Now <ExternalLink className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
-
-                    <p className="text-gray-600 dark:text-gray-400 text-sm mt-2 line-clamp-2">
-                      {job.description}
-                    </p>
-
-                    <div className="flex items-center justify-between mt-3 gap-3">
-                      <div>
-                        <p className="text-brand-green font-semibold text-sm">{job.salary}</p>
-                        <p className="text-xs text-gray-400 mt-0.5">{job.category}</p>
-                      </div>
-                      <button
-                        onClick={() =>
-                          setExitModal({
-                            url: job.applyUrl,
-                            jobTitle: job.title,
-                            company: job.company,
-                            source: job.source,
-                          })
-                        }
-                        className="btn-primary text-sm px-4 py-2 flex items-center gap-2 flex-shrink-0"
-                        aria-label={`Apply for ${job.title} at ${job.company}`}
-                      >
-                        Apply Now
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
+                  </motion.div>
+                );
+              })}
             </motion.div>
           </div>
         )}
 
-        {/* Learnerships section */}
+        {/* ── Learnerships ── */}
         {showLearn && filteredLearnerships.length > 0 && (
           <div className="space-y-3">
             <motion.div variants={itemVariants} className="flex items-center justify-between">
@@ -329,6 +373,7 @@ export default function JobsPage() {
             <motion.div variants={containerVariants} className="space-y-3">
               {filteredLearnerships.map((job) => {
                 const Icon = job.icon;
+                const isApplied = appliedIds.has(job.id);
                 return (
                   <motion.div
                     key={job.id}
@@ -375,21 +420,27 @@ export default function JobsPage() {
 
                       <div className="flex items-center justify-between mt-3 gap-3">
                         <p className="text-brand-green font-semibold text-sm">{job.salary}</p>
-                        <button
-                          onClick={() =>
-                            setExitModal({
+                        {isApplied ? (
+                          <div className="flex items-center gap-1.5 text-sm font-medium text-brand-green flex-shrink-0">
+                            <CheckCircle2 className="w-4 h-4" /> Applied
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setExitModal({
                               url: `https://www.google.com/search?q=${encodeURIComponent(job.title + " " + job.company + " apply")}`,
                               jobTitle: job.title,
                               company: job.company,
                               source: job.company,
-                            })
-                          }
-                          className="btn-primary text-sm px-4 py-2 flex items-center gap-2 flex-shrink-0"
-                          aria-label={`Apply for ${job.title}`}
-                        >
-                          Apply Now
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
+                              jobId: job.id,
+                              jobType: "learnership",
+                              salary: job.salary,
+                              location: job.location,
+                            })}
+                            className="btn-primary text-sm px-4 py-2 flex items-center gap-2 flex-shrink-0"
+                          >
+                            Apply Now <ExternalLink className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </motion.div>

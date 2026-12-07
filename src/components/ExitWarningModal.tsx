@@ -9,6 +9,7 @@ interface ExitWarningModalProps {
   company: string;
   source: string;
   onClose: () => void;
+  onConfirm?: () => void; // called when user clicks Continue
 }
 
 export default function ExitWarningModal({
@@ -17,8 +18,10 @@ export default function ExitWarningModal({
   company,
   source,
   onClose,
+  onConfirm,
 }: ExitWarningModalProps) {
   function handleContinue() {
+    onConfirm?.();
     window.open(url, "_blank", "noopener,noreferrer");
     onClose();
   }
@@ -69,7 +72,8 @@ export default function ExitWarningModal({
             <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm">{jobTitle}</p>
             <p className="text-sm text-gray-500 mt-0.5">{company}</p>
             <p className="text-xs text-gray-400 mt-1">
-              Listing sourced from <span className="text-brand-green font-medium">{source}</span>
+              Listing sourced from{" "}
+              <span className="text-brand-green font-medium">{source}</span>
             </p>
           </div>
 
