@@ -154,36 +154,54 @@ export default function CertificateDetailPage() {
       const prevTransform = el.style.transform;
       el.style.transform = "none";
 
+      // Wait for fonts
+      if (document.fonts?.ready) await document.fonts.ready;
+
       const canvas = await html2canvas(el, {
-        scale: 2,               // 2× for sharp text in the PDF
-        useCORS: true,
-        allowTaint: true,
+        scale: 3,
         backgroundColor: "#ffffff",
+        useCORS: true,
         width: 1123,
         height: 794,
+        windowWidth: 1323,
         logging: false,
-        onclone: (doc) => {
-          // Make sure fonts have loaded inside the cloned document
-          const style = doc.createElement("style");
-          style.textContent = `@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600;700&display=swap');`;
-          doc.head.appendChild(style);
+        onclone: (_doc: Document, clone: HTMLElement) => {
+          clone.style.transform = "none";
+          clone.style.boxShadow = "none";
+
+          // html2canvas can't render CSS mask-image — strip the radial fade
+          // from the watermark pattern and add a plain white gradient overlay
+          const pattern = clone.querySelector(".cert-pattern") as HTMLElement | null;
+          if (pattern) {
+            pattern.style.webkitMaskImage = "none";
+            (pattern.style as CSSStyleDeclaration & { maskImage: string }).maskImage = "none";
+          }
+
+          // Show the fade div as a white radial gradient overlay
+          const fade = clone.querySelector(".cert-fade") as HTMLElement | null;
+          if (fade) {
+            fade.style.cssText =
+              "display:block;position:absolute;inset:0;" +
+              "background:radial-gradient(ellipse 52% 56% at 50% 50%,#fff 55%,rgba(255,255,255,0) 100%);" +
+              "pointer-events:none;z-index:1";
+          }
+
+          // mix-blend-mode is not supported by html2canvas
+          const mark = clone.querySelector(".cert-mark") as HTMLElement | null;
+          if (mark) mark.style.mixBlendMode = "normal";
         },
       });
 
       // Restore the scale
       el.style.transform = prevTransform;
 
-      // A4 landscape: 297mm × 210mm
       const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-      const imgData = canvas.toDataURL("image/jpeg", 0.97);
-      pdf.addImage(imgData, "JPEG", 0, 0, 297, 210);
-      pdf.save(`FuturePath Certificate — ${cert.courseTitle}.pdf`);
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 297, 210);
+      pdf.setProperties({ title: `FuturePath Certificate — ${cert.courseTitle}` });
+      pdf.save(`FuturePath-Certificate-${cert.userDisplayName.replace(/[^\w-]+/g, "_")}.pdf`);
     } catch (e) {
       console.error("PDF generation failed:", e);
-      // Restore transform even on error
-      if (certDivRef.current) {
-        certDivRef.current.style.transform = "";
-      }
+      if (certDivRef.current) certDivRef.current.style.transform = "";
     } finally {
       setPrinting(false);
     }
@@ -311,16 +329,19 @@ function CertificatePreview({ cert, certDivRef }: { cert: CertData; certDivRef: 
         }}
       >
         {/* ── Watermark pattern ── */}
-        <div style={{
+        <div className="cert-pattern" style={{
           position: "absolute", inset: 0, opacity: .55,
           backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='52'%3E%3Cg fill='none' stroke='%232e9a5b' stroke-width='.7' opacity='.45'%3E%3Ccircle cx='0' cy='0' r='30'/%3E%3Ccircle cx='60' cy='0' r='30'/%3E%3Ccircle cx='30' cy='26' r='30'/%3E%3Ccircle cx='0' cy='52' r='30'/%3E%3Ccircle cx='60' cy='52' r='30'/%3E%3C/g%3E%3C/svg%3E")`,
           WebkitMaskImage: "radial-gradient(ellipse 52% 56% at 50% 50%,transparent 55%,#000 100%)",
           maskImage: "radial-gradient(ellipse 52% 56% at 50% 50%,transparent 55%,#000 100%)",
         }} />
 
+        {/* Hidden fade div — shown by onclone during PDF export to simulate the CSS mask */}
+        <div className="cert-fade" style={{ display: "none" }} />
+
         {/* ── Faded logo watermark ── */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="" style={{
+        <img className="cert-mark" src="/logo.png" alt="" style={{
           position: "absolute", left: "50%", top: "50%",
           width: 470, height: 470, marginLeft: -235, marginTop: -235,
           objectFit: "contain", opacity: .055,
