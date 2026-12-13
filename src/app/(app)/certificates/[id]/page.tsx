@@ -169,26 +169,20 @@ export default function CertificateDetailPage() {
           clone.style.transform = "none";
           clone.style.boxShadow = "none";
 
-          // html2canvas can't render CSS mask-image — strip the radial fade
-          // from the watermark pattern and add a plain white gradient overlay
+          // Hide the watermark pattern — html2canvas can't render CSS mask-image
+          // so it bleeds over all content. Hide it entirely for a clean export.
           const pattern = clone.querySelector(".cert-pattern") as HTMLElement | null;
-          if (pattern) {
-            pattern.style.webkitMaskImage = "none";
-            (pattern.style as CSSStyleDeclaration & { maskImage: string }).maskImage = "none";
-          }
+          if (pattern) pattern.style.display = "none";
 
-          // Show the fade div as a white radial gradient overlay
           const fade = clone.querySelector(".cert-fade") as HTMLElement | null;
-          if (fade) {
-            fade.style.cssText =
-              "display:block;position:absolute;inset:0;" +
-              "background:radial-gradient(ellipse 52% 56% at 50% 50%,#fff 55%,rgba(255,255,255,0) 100%);" +
-              "pointer-events:none;z-index:1";
-          }
+          if (fade) fade.style.display = "none";
 
-          // mix-blend-mode is not supported by html2canvas
+          // Remove mix-blend-mode from the watermark logo (not supported)
           const mark = clone.querySelector(".cert-mark") as HTMLElement | null;
-          if (mark) mark.style.mixBlendMode = "normal";
+          if (mark) {
+            mark.style.mixBlendMode = "normal";
+            mark.style.opacity = "0.04";
+          }
         },
       });
 
