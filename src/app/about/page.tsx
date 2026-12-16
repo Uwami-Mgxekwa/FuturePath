@@ -192,54 +192,32 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* ===== 5. Team section ===== */}
-      <section className="py-24 px-4 bg-[#F3F4F1]">
+      {/* ===== 5. Powered by Brelinx ===== */}
+      <section className="py-16 px-4 bg-[#F3F4F1]">
         <div className="max-w-5xl mx-auto">
           <motion.div
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: "-50px" }}
-            variants={containerVariants}
+            variants={itemVariants}
+            className="flex items-center justify-center gap-3 text-[#66706B]"
           >
-            <motion.p variants={itemVariants} className="text-xs font-semibold uppercase tracking-widest text-[#66706B] mb-4">
-              The people
-            </motion.p>
-            <motion.h2
-              variants={itemVariants}
-              className="text-4xl font-semibold text-[#101412] mb-12"
-              style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}
+            <span className="text-sm font-medium">Powered by</span>
+            <a
+              href="https://brelinx.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 hover:opacity-80 transition-opacity"
             >
-              The people behind FuturePath
-            </motion.h2>
-
-            <motion.div variants={itemVariants} className="bg-white rounded-2xl p-8 max-w-lg">
-              <div className="flex items-start gap-6">
-                <div className="relative w-20 h-20 rounded-full overflow-hidden flex-shrink-0">
-                  <Image
-                    src="/about-team.jpg"
-                    alt="Uwami Mgxekwa"
-                    fill
-                    className="object-cover"
-                    loading="lazy"
-                  />
-                </div>
-                <div>
-                  <h3
-                    className="text-xl font-semibold text-[#101412] mb-1"
-                    style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}
-                  >
-                    Uwami Mgxekwa
-                  </h3>
-                  <p className="text-sm text-[#3A423E] mb-1">Founder &amp; CEO</p>
-                  <span className="text-xs font-semibold uppercase tracking-widest text-[#66706B]">
-                    FuturePath · Cape Town
-                  </span>
-                </div>
-              </div>
-              <p className="text-[#3A423E] leading-relaxed mt-6">
-                Uwami built FuturePath to solve a problem she saw firsthand — talented South African youth locked out of opportunity by lack of access, not ability.
-              </p>
-            </motion.div>
+              <Image
+                src="/brelinx-logo.png"
+                alt="Brelinx"
+                width={28}
+                height={28}
+                className="object-contain"
+              />
+              <span className="text-sm font-bold text-[#101412]">Brelinx</span>
+            </a>
           </motion.div>
         </div>
       </section>

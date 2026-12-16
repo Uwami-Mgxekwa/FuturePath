@@ -6,14 +6,20 @@ interface ThemeContextType { theme: Theme; toggleTheme: () => void; }
 const ThemeContext = createContext<ThemeContextType>({ theme: 'light', toggleTheme: () => {} });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark');
+  const [theme, setTheme] = useState<Theme>('light');
 
   useEffect(() => {
     const stored = localStorage.getItem('fp-theme') as Theme | null;
-    const initial = stored ?? 'dark'; // default to dark
+    // If stored is 'dark' from a previous session, keep it.
+    // If nothing stored, default to light.
+    const initial: Theme = stored === 'dark' ? 'dark' : 'light';
     setTheme(initial);
-    if (initial === 'dark') document.documentElement.classList.add('dark');
-    else document.documentElement.classList.remove('dark');
+    if (initial === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem('fp-theme', 'light');
+    }
   }, []);
 
   const toggleTheme = () => {
