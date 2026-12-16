@@ -250,6 +250,7 @@ export default function HomePage() {
                 <Link
                   href="/courses"
                   className="relative overflow-hidden rounded-2xl min-h-[200px] p-6 flex flex-col justify-end text-white group cursor-pointer hover:scale-[1.02] transition-transform duration-300 block"
+                  style={{ position: "relative" }}
                 >
                   {/* Photo background */}
                   <Image
