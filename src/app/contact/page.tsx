@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Mail, Phone, MapPin, Send, CheckCircle2, ArrowLeft } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -27,6 +28,21 @@ const topics = [
   "Other",
 ];
 
+const faqs = [
+  {
+    q: "Is FuturePath really free?",
+    a: "Yes — always. Every course, certificate and resource on FuturePath is free. We will never charge learners.",
+  },
+  {
+    q: "Are the certificates recognised by employers?",
+    a: "Our certificates are verifiable digital credentials. We work with employers and organisations across South Africa to ensure our qualifications are respected.",
+  },
+  {
+    q: "How do I apply for a job or learnership?",
+    a: "Once you have completed a course and earned your certificate, head to our Job Board to browse curated listings, learnerships, and bursaries relevant to your skills and location.",
+  },
+];
+
 export default function ContactPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -35,6 +51,7 @@ export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,186 +81,261 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#F3F4F1]" style={{ fontFamily: "'Golos Text', system-ui, sans-serif" }}>
       <Navbar />
 
-      <main className="flex-1 py-16 px-4">
-        <div className="max-w-5xl mx-auto">
-          <motion.div initial="hidden" animate="visible" variants={containerVariants}>
+      <main className="flex-1">
 
-            {/* Back */}
-            <motion.div variants={itemVariants} className="mb-8">
-              <Link href="/" className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-brand-green transition-colors">
-                <ArrowLeft className="w-4 h-4" />
-                Back to Home
-              </Link>
+        {/* ===== Page header ===== */}
+        <section className="pt-32 pb-12 px-4 bg-white">
+          <div className="max-w-5xl mx-auto">
+            <motion.div initial="hidden" animate="visible" variants={containerVariants}>
+              <motion.div variants={itemVariants} className="mb-6">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2 text-sm text-[#66706B] hover:text-[#00A651] transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back to Home
+                </Link>
+              </motion.div>
+              <motion.p
+                variants={itemVariants}
+                className="text-xs font-semibold uppercase tracking-widest text-[#66706B] mb-4"
+              >
+                Contact
+              </motion.p>
+              <motion.h1
+                variants={itemVariants}
+                className="font-semibold text-[#101412] mb-5"
+                style={{
+                  fontFamily: "'SUSE', system-ui, sans-serif",
+                  fontSize: "clamp(2.2rem, 1.4rem + 3vw, 4rem)",
+                }}
+              >
+                Let&apos;s build your future together
+              </motion.h1>
+              <motion.p variants={itemVariants} className="text-[#3A423E] text-lg leading-relaxed max-w-2xl">
+                We&apos;re here to help. Whether you have a question about a course, need technical support, or want to partner with us — reach out and we&apos;ll get back to you within 1–2 business days.
+              </motion.p>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* ===== Two-column layout ===== */}
+        <section className="py-16 px-4 bg-white border-t border-gray-100">
+          <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-10">
+
+            {/* Left — form */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-50px" }}
+              variants={containerVariants}
+            >
+              {submitted ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="bg-white rounded-2xl border border-gray-100 p-10 flex flex-col items-center justify-center text-center min-h-[400px]"
+                >
+                  <CheckCircle2 className="w-12 h-12 text-[#00A651] mb-4" />
+                  <h2 className="text-2xl font-semibold text-[#101412] mb-2" style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}>
+                    Message Sent
+                  </h2>
+                  <p className="text-[#3A423E] leading-relaxed max-w-sm">
+                    Thank you for reaching out, {name}. We&apos;ve received your message and will get back to you at {email} within 1–2 business days.
+                  </p>
+                  <button
+                    onClick={() => { setSubmitted(false); setName(""); setEmail(""); setTopic(""); setMessage(""); }}
+                    className="mt-6 border border-[#101412]/20 text-[#101412] rounded-full px-6 py-2.5 text-sm font-semibold hover:bg-[#101412]/5 transition-colors"
+                  >
+                    Send Another Message
+                  </button>
+                </motion.div>
+              ) : (
+                <form onSubmit={handleSubmit} noValidate className="bg-white rounded-2xl border border-gray-100 p-8 space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <motion.div variants={itemVariants}>
+                      <label className="block text-sm font-medium text-[#101412] mb-2">Full Name</label>
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Your full name"
+                        className="w-full border border-gray-200 bg-[#F3F4F1] rounded-full px-4 py-3 text-sm text-[#101412] placeholder:text-[#66706B] focus:outline-none focus:ring-2 focus:ring-[#00A651]/30 focus:border-[#00A651] transition"
+                        autoComplete="name"
+                      />
+                    </motion.div>
+                    <motion.div variants={itemVariants}>
+                      <label className="block text-sm font-medium text-[#101412] mb-2">Email Address</label>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="your@email.com"
+                        className="w-full border border-gray-200 bg-[#F3F4F1] rounded-full px-4 py-3 text-sm text-[#101412] placeholder:text-[#66706B] focus:outline-none focus:ring-2 focus:ring-[#00A651]/30 focus:border-[#00A651] transition"
+                        autoComplete="email"
+                      />
+                    </motion.div>
+                  </div>
+
+                  <motion.div variants={itemVariants}>
+                    <label className="block text-sm font-medium text-[#101412] mb-2">Topic</label>
+                    <select
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      className="w-full border border-gray-200 bg-[#F3F4F1] rounded-full px-4 py-3 text-sm text-[#101412] appearance-none focus:outline-none focus:ring-2 focus:ring-[#00A651]/30 focus:border-[#00A651] transition"
+                    >
+                      <option value="">Select a topic</option>
+                      {topics.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </motion.div>
+
+                  <motion.div variants={itemVariants}>
+                    <label className="block text-sm font-medium text-[#101412] mb-2">Message</label>
+                    <textarea
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="Tell us how we can help..."
+                      rows={6}
+                      className="w-full border border-gray-200 bg-[#F3F4F1] rounded-2xl px-4 py-3 text-sm text-[#101412] placeholder:text-[#66706B] resize-none focus:outline-none focus:ring-2 focus:ring-[#00A651]/30 focus:border-[#00A651] transition"
+                    />
+                    <p className="text-xs text-[#66706B] mt-1 text-right">{message.length} characters</p>
+                  </motion.div>
+
+                  {error && <p className="text-red-500 text-sm" role="alert">{error}</p>}
+
+                  <motion.button
+                    variants={itemVariants}
+                    type="submit"
+                    disabled={loading}
+                    className="bg-[#101412] text-white rounded-full px-8 py-3 w-full text-sm font-semibold flex items-center justify-center gap-2 hover:bg-black transition-colors disabled:opacity-60"
+                  >
+                    {loading ? (
+                      <>
+                        <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
+                          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
+                          <path d="M4 12a8 8 0 018-8" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-75" />
+                        </svg>
+                        Sending...
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4" />
+                        Send Message
+                      </>
+                    )}
+                  </motion.button>
+
+                  <p className="text-xs text-[#66706B] text-center">
+                    By submitting you agree to our{" "}
+                    <Link href="/privacy" className="text-[#00A651] hover:underline">Privacy Policy</Link>.
+                  </p>
+                </form>
+              )}
             </motion.div>
 
-            {/* Header */}
-            <motion.div variants={itemVariants} className="mb-12">
-              <span className="text-xs font-semibold uppercase tracking-widest text-brand-green mb-3 inline-block">Get in Touch</span>
-              <h1 className="text-4xl font-bold text-gray-900 mb-3">Contact Us</h1>
-              <p className="text-gray-500 text-lg max-w-xl leading-relaxed">
-                We are here to help. Whether you have a question about a course, need technical support, or want to partner with us, reach out and we will get back to you within 1 to 2 business days.
-              </p>
-            </motion.div>
+            {/* Right aside */}
+            <motion.aside
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-50px" }}
+              variants={itemVariants}
+            >
+              <div className="relative w-full aspect-[3/4] rounded-2xl overflow-hidden">
+                <Image
+                  src="/contact-aside.jpg"
+                  alt="FuturePath contact"
+                  fill
+                  className="object-cover"
+                  loading="lazy"
+                />
+              </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-
-              {/* Contact info */}
-              <motion.div variants={itemVariants} className="space-y-6">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-brand-green mb-4">Contact Details</p>
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3">
-                      <Mail className="w-5 h-5 text-brand-green flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-semibold text-gray-900">Email</p>
-                        <p className="text-sm text-gray-500">brelinxtech@gmail.com</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <Phone className="w-5 h-5 text-brand-green flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-semibold text-gray-900">Phone</p>
-                        <p className="text-sm text-gray-500">+27 63 572 2080</p>
-                        <p className="text-xs text-gray-400 mt-0.5">Mon to Fri, 8am to 5pm</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <MapPin className="w-5 h-5 text-brand-green flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="text-sm font-semibold text-gray-900">Based in</p>
-                        <p className="text-sm text-gray-500">South Africa</p>
-                        <p className="text-xs text-gray-400 mt-0.5">Serving youth across all 9 provinces</p>
-                      </div>
-                    </div>
+              <div className="bg-[#F3F4F1] rounded-2xl p-6 mt-4 space-y-4">
+                <div className="flex items-start gap-3">
+                  <Mail className="w-4 h-4 text-[#00A651] flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#66706B] mb-0.5">Email</p>
+                    <p className="text-sm text-[#101412]">brelinxtech@gmail.com</p>
                   </div>
                 </div>
-
-                <div className="border-t border-gray-100 pt-6">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-brand-green mb-3">Response Time</p>
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    We aim to respond to all enquiries within 1 to 2 business days. For urgent technical issues, please include &quot;Urgent&quot; in your subject line.
-                  </p>
+                <div className="flex items-start gap-3">
+                  <Phone className="w-4 h-4 text-[#00A651] flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#66706B] mb-0.5">Phone</p>
+                    <p className="text-sm text-[#101412]">+27 63 572 2080</p>
+                    <p className="text-xs text-[#66706B] mt-0.5">Mon–Fri, 08:00–17:00</p>
+                  </div>
                 </div>
-
-                <div className="border-t border-gray-100 pt-6">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-brand-green mb-3">GBV Support</p>
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    If you need immediate help related to gender-based violence, contact the GBV Command Centre:
-                  </p>
-                  <p className="text-sm font-semibold text-brand-green mt-2">0800 428 428</p>
-                  <p className="text-xs text-gray-400">24/7, free of charge</p>
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-4 h-4 text-[#00A651] flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#66706B] mb-0.5">Response time</p>
+                    <p className="text-sm text-[#101412]">1–2 business days</p>
+                  </div>
                 </div>
-              </motion.div>
+                <div className="border-t border-gray-200 pt-4">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#66706B] mb-1">GBV Helpline</p>
+                  <p className="text-sm font-semibold text-[#00A651]">0800 428 428</p>
+                  <p className="text-xs text-[#66706B]">24/7, free of charge</p>
+                </div>
+              </div>
+            </motion.aside>
+          </div>
+        </section>
 
-              {/* Form */}
-              <motion.div variants={itemVariants} className="lg:col-span-2">
-                {submitted ? (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="card p-10 flex flex-col items-center justify-center text-center h-full min-h-[400px]"
-                  >
-                    <CheckCircle2 className="w-12 h-12 text-brand-green mb-4" />
-                    <h2 className="text-2xl font-bold text-gray-900 mb-2">Message Sent</h2>
-                    <p className="text-gray-500 leading-relaxed max-w-sm">
-                      Thank you for reaching out, {name}. We have received your message and will get back to you at {email} within 1 to 2 business days.
-                    </p>
+        {/* ===== FAQ accordion ===== */}
+        <section className="py-20 px-4 bg-[#F3F4F1]">
+          <div className="max-w-5xl mx-auto">
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, margin: "-50px" }}
+              variants={containerVariants}
+            >
+              <motion.p variants={itemVariants} className="text-xs font-semibold uppercase tracking-widest text-[#66706B] mb-4">
+                Before you ask
+              </motion.p>
+              <motion.h2
+                variants={itemVariants}
+                className="text-4xl font-semibold text-[#101412] mb-12"
+                style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}
+              >
+                Common questions
+              </motion.h2>
+
+              <motion.div variants={itemVariants} className="space-y-0">
+                {faqs.map((faq, i) => (
+                  <div key={i} className="border-b border-gray-200">
                     <button
-                      onClick={() => { setSubmitted(false); setName(""); setEmail(""); setTopic(""); setMessage(""); }}
-                      className="btn-secondary mt-6 px-6 py-2"
+                      type="button"
+                      onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                      className="w-full flex items-center justify-between py-5 text-left gap-4"
+                      aria-expanded={openFaq === i}
                     >
-                      Send Another Message
+                      <span className="text-base font-semibold text-[#101412]" style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}>
+                        {faq.q}
+                      </span>
+                      <span className="text-2xl text-[#66706B] flex-shrink-0 font-light leading-none" aria-hidden="true">
+                        {openFaq === i ? "−" : "+"}
+                      </span>
                     </button>
-                  </motion.div>
-                ) : (
-                  <form onSubmit={handleSubmit} noValidate className="card p-8 space-y-5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Full Name</label>
-                        <input
-                          type="text"
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder="Your full name"
-                          className="input"
-                          autoComplete="name"
-                        />
+                    {openFaq === i && (
+                      <div className="pb-5 pr-8">
+                        <p className="text-[#3A423E] leading-relaxed">{faq.a}</p>
                       </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Email Address</label>
-                        <input
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="your@email.com"
-                          className="input"
-                          autoComplete="email"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Topic</label>
-                      <select
-                        value={topic}
-                        onChange={(e) => setTopic(e.target.value)}
-                        className="input appearance-none"
-                      >
-                        <option value="">Select a topic</option>
-                        {topics.map((t) => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Message</label>
-                      <textarea
-                        value={message}
-                        onChange={(e) => setMessage(e.target.value)}
-                        placeholder="Tell us how we can help..."
-                        rows={6}
-                        className="input resize-none"
-                      />
-                      <p className="text-xs text-gray-400 mt-1 text-right">{message.length} characters</p>
-                    </div>
-
-                    {error && <p className="text-red-500 text-sm" role="alert">{error}</p>}
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="btn-primary w-full py-3 flex items-center justify-center gap-2 disabled:opacity-60"
-                    >
-                      {loading ? (
-                        <>
-                          <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-                            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
-                            <path d="M4 12a8 8 0 018-8" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-75" />
-                          </svg>
-                          Sending...
-                        </>
-                      ) : (
-                        <>
-                          <Send className="w-4 h-4" />
-                          Send Message
-                        </>
-                      )}
-                    </button>
-
-                    <p className="text-xs text-gray-400 text-center">
-                      By submitting this form you agree to our{" "}
-                      <Link href="/privacy" className="text-brand-green hover:underline">Privacy Policy</Link>.
-                    </p>
-                  </form>
-                )}
+                    )}
+                  </div>
+                ))}
               </motion.div>
-            </div>
-          </motion.div>
-        </div>
+            </motion.div>
+          </div>
+        </section>
+
       </main>
 
       <Footer />

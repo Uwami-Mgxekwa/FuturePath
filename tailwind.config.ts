@@ -18,7 +18,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["Poppins", "Inter", "system-ui", "sans-serif"],
+        display: ["SUSE", "system-ui", "sans-serif"],
+        body: ["Golos Text", "system-ui", "sans-serif"],
+        sans: ["Golos Text", "Inter", "system-ui", "sans-serif"],
       },
       animation: {
         "fade-in": "fadeIn 0.5s ease-in-out",
