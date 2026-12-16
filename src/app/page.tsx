@@ -17,11 +17,11 @@ const itemVariants = {
 };
 
 const courses = [
-  { id: 1, name: "Web Development", category: "Technology", bg: "bg-[#00A651]", span: "col-span-2" },
-  { id: 2, name: "Financial Literacy", category: "Finance", bg: "bg-[#008040]", span: "" },
-  { id: 3, name: "Digital Safety", category: "Life Skills", bg: "bg-[#005c2e]", span: "" },
-  { id: 4, name: "Entrepreneurship", category: "Business", bg: "bg-[#101412]", span: "" },
-  { id: 5, name: "Agricultural Skills", category: "Agriculture", bg: "bg-[#3A423E]", span: "" },
+  { id: 1, name: "Web Development",    category: "Technology",  img: "/course-tile-webdev.jpg",   span: "col-span-2" },
+  { id: 2, name: "Financial Literacy",  category: "Finance",     img: "/course-tile-finance.jpg",  span: "" },
+  { id: 3, name: "Digital Safety",      category: "Life Skills", img: "/course-tile-digital.jpg",  span: "" },
+  { id: 4, name: "Entrepreneurship",    category: "Business",    img: "/course-tile-business.jpg", span: "" },
+  { id: 5, name: "Agricultural Skills", category: "Agriculture", img: "/course-tile-agri.jpg",     span: "" },
 ];
 
 export default function HomePage() {
@@ -249,14 +249,27 @@ export default function HomePage() {
               <motion.div key={course.id} variants={itemVariants} className={course.span}>
                 <Link
                   href="/courses"
-                  className={`relative overflow-hidden rounded-2xl min-h-[200px] p-6 flex flex-col justify-end text-white group cursor-pointer hover:scale-[1.02] transition-transform duration-300 ${course.bg} block`}
+                  className="relative overflow-hidden rounded-2xl min-h-[200px] p-6 flex flex-col justify-end text-white group cursor-pointer hover:scale-[1.02] transition-transform duration-300 block"
                 >
-                  <span className="inline-block text-xs font-semibold uppercase tracking-widest bg-white/20 rounded-full px-3 py-1 mb-3 w-fit">
-                    {course.category}
-                  </span>
-                  <h3 className="text-xl font-semibold leading-tight" style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}>
-                    {course.name}
-                  </h3>
+                  {/* Photo background */}
+                  <Image
+                    src={course.img}
+                    alt={course.name}
+                    fill
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                  />
+                  {/* Dark overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                  {/* Content */}
+                  <div className="relative z-10">
+                    <span className="inline-block text-xs font-semibold uppercase tracking-widest bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 mb-3 w-fit">
+                      {course.category}
+                    </span>
+                    <h3 className="text-xl font-semibold leading-tight" style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}>
+                      {course.name}
+                    </h3>
+                  </div>
                 </Link>
               </motion.div>
             ))}
