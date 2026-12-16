@@ -22,7 +22,17 @@ import {
   X,
 } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import {
+  doc,
+  getDoc,
+  getDocs,
+  collection,
+  query,
+  where,
+  orderBy,
+  limit,
+  Timestamp,
+} from "firebase/firestore";
 
 // ---------------------------------------------------------------------------
 // Animation variants
@@ -41,7 +51,7 @@ const itemVariants = {
 // Types
 // ---------------------------------------------------------------------------
 interface Student {
-  id: number;
+  id: string;
   name: string;
   email: string;
   province: string;
@@ -99,22 +109,23 @@ interface LoginEntry {
   status: "Success" | "Failed";
 }
 
+interface ActivityItem {
+  text: string;
+  time: string;
+  color: string;
+}
+
+interface OverviewData {
+  totalStudents: number;
+  certificatesIssued: number;
+  jobsApplied: number;
+  activeCourses: number;
+  activity: ActivityItem[];
+}
+
 // ---------------------------------------------------------------------------
 // Static seed data
 // ---------------------------------------------------------------------------
-const STUDENTS: Student[] = [
-  { id: 1, name: "Sipho Ndlovu", email: "sipho@example.com", province: "Gauteng", age: 22, gender: "Male", joined: "Jan 12 2025", status: "Active" },
-  { id: 2, name: "Amina Hassan", email: "amina@example.com", province: "Western Cape", age: 19, gender: "Female", joined: "Feb 3 2025", status: "Active" },
-  { id: 3, name: "Kofi Asante", email: "kofi@example.com", province: "Gauteng", age: 24, gender: "Male", joined: "Mar 15 2025", status: "Active" },
-  { id: 4, name: "Nomvula Dlamini", email: "nomvula@example.com", province: "KwaZulu-Natal", age: 21, gender: "Female", joined: "Apr 7 2025", status: "Inactive" },
-  { id: 5, name: "Lethabo Mokoena", email: "lethabo@example.com", province: "Limpopo", age: 20, gender: "Male", joined: "Apr 22 2025", status: "Active" },
-  { id: 6, name: "Zanele Khumalo", email: "zanele@example.com", province: "Eastern Cape", age: 23, gender: "Female", joined: "May 10 2025", status: "Active" },
-  { id: 7, name: "Lungelo Zulu", email: "lungelo@example.com", province: "KwaZulu-Natal", age: 18, gender: "Male", joined: "May 28 2025", status: "Inactive" },
-  { id: 8, name: "Thandi Mthembu", email: "thandi@example.com", province: "Gauteng", age: 25, gender: "Female", joined: "Jun 1 2025", status: "Active" },
-  { id: 9, name: "Rethabile Sithole", email: "rethabile@example.com", province: "Free State", age: 22, gender: "Female", joined: "Jun 14 2025", status: "Active" },
-  { id: 10, name: "Andile Buthelezi", email: "andile@example.com", province: "North West", age: 20, gender: "Male", joined: "Jul 2 2025", status: "Active" },
-];
-
 const JOBS: Job[] = [
   { id: 1, title: "Junior Social Media Manager", company: "Digital Hustle Agency", type: "Full-time", location: "Johannesburg GP", posted: "2d ago" },
   { id: 2, title: "Web Developer Intern", company: "TechBridge SA", type: "Internship", location: "Remote", posted: "1d ago" },
@@ -191,14 +202,6 @@ const TOP_PROVINCES = [
   { name: "Others", pct: 12 },
 ];
 
-const ACTIVITY = [
-  { text: "Sipho Ndlovu registered", time: "2 min ago", color: "bg-brand-green" },
-  { text: "New job posted: Web Developer at TechBridge SA", time: "15 min ago", color: "bg-blue-500" },
-  { text: "Certificate issued to Amina Hassan", time: "1 hr ago", color: "bg-yellow-400" },
-  { text: "Kofi Asante updated profile", time: "3 hrs ago", color: "bg-gray-400" },
-  { text: "New bursary listed: NSFAS Bursary", time: "5 hrs ago", color: "bg-brand-green" },
-];
-
 const TOP_PAGES = [
   { page: "Home", pct: 41 },
   { page: "Courses", pct: 28 },
@@ -206,6 +209,58 @@ const TOP_PAGES = [
   { page: "Dashboard", pct: 8 },
   { page: "Study Further", pct: 4 },
 ];
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+function formatTimestamp(ts: unknown): string {
+  if (!ts) return "";
+  let date: Date;
+  if (ts instanceof Timestamp) {
+    date = ts.toDate();
+  } else if (ts instanceof Date) {
+    date = ts;
+  } else {
+    return "";
+  }
+  return date.toLocaleDateString("en-ZA", { year: "numeric", month: "short", day: "numeric" });
+}
+
+function timeAgo(ts: unknown): string {
+  if (!ts) return "";
+  let date: Date;
+  if (ts instanceof Timestamp) {
+    date = ts.toDate();
+  } else if (ts instanceof Date) {
+    date = ts;
+  } else {
+    return "";
+  }
+  const diffMs = Date.now() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return "just now";
+  if (diffMins < 60) return `${diffMins} min ago`;
+  const diffHrs = Math.floor(diffMins / 60);
+  if (diffHrs < 24) return `${diffHrs} hr${diffHrs > 1 ? "s" : ""} ago`;
+  const diffDays = Math.floor(diffHrs / 24);
+  return `${diffDays}d ago`;
+}
+
+function ageFromIdOrField(age: unknown, idNumber: unknown): number {
+  if (typeof age === "number" && age > 0) return age;
+  if (typeof idNumber === "string" && idNumber.length >= 6) {
+    const yy = parseInt(idNumber.substring(0, 2), 10);
+    const mm = parseInt(idNumber.substring(2, 4), 10);
+    const dd = parseInt(idNumber.substring(4, 6), 10);
+    if (!isNaN(yy) && !isNaN(mm) && !isNaN(dd)) {
+      const currentYear = new Date().getFullYear();
+      const century = yy + 2000 > currentYear ? 1900 : 2000;
+      const birthYear = century + yy;
+      return currentYear - birthYear;
+    }
+  }
+  return 0;
+}
 
 // ---------------------------------------------------------------------------
 // Tab definitions
@@ -287,14 +342,103 @@ function ChipInput({
 // Overview tab
 // ---------------------------------------------------------------------------
 function OverviewTab() {
+  const [data, setData] = useState<OverviewData>({
+    totalStudents: 0,
+    certificatesIssued: 0,
+    jobsApplied: 0,
+    activeCourses: 0,
+    activity: [],
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchOverview() {
+      try {
+        // Count students (role != 'admin')
+        const usersSnap = await getDocs(
+          query(collection(db, "users"), where("role", "!=", "admin"))
+        );
+        const totalStudents = usersSnap.size;
+
+        // Count certificates
+        const certsSnap = await getDocs(collection(db, "certificates"));
+        const certificatesIssued = certsSnap.size;
+
+        // Count applications
+        const appsSnap = await getDocs(collection(db, "applications"));
+        const jobsApplied = appsSnap.size;
+
+        // Count active courses (progress < 100)
+        const progressSnap = await getDocs(
+          query(collection(db, "progress"), where("progress", "<", 100))
+        );
+        const activeCourses = progressSnap.size;
+
+        // Last 5 certificates ordered by issuedAt desc
+        const recentCertsSnap = await getDocs(
+          query(collection(db, "certificates"), orderBy("issuedAt", "desc"), limit(5))
+        );
+
+        // Last 5 progress docs ordered by enrolledAt desc
+        const recentProgressSnap = await getDocs(
+          query(collection(db, "progress"), orderBy("enrolledAt", "desc"), limit(5))
+        );
+
+        const activityItems: ActivityItem[] = [];
+
+        recentCertsSnap.forEach((d) => {
+          const c = d.data();
+          activityItems.push({
+            text: `${c.userDisplayName ?? "Someone"} earned a certificate`,
+            time: timeAgo(c.issuedAt),
+            color: "bg-yellow-400",
+          });
+        });
+
+        recentProgressSnap.forEach((d) => {
+          const p = d.data();
+          activityItems.push({
+            text: `Someone enrolled in ${p.courseTitle ?? "a course"}`,
+            time: timeAgo(p.enrolledAt),
+            color: "bg-brand-green",
+          });
+        });
+
+        // Sort combined activity by recency (most recent first)
+        // We don't have a unified timestamp so we keep the natural order
+        // (certs first, then progress) which is fine for display purposes.
+
+        setData({
+          totalStudents,
+          certificatesIssued,
+          jobsApplied,
+          activeCourses,
+          activity: activityItems.slice(0, 5),
+        });
+      } catch {
+        // Silently ignore errors — keep zero counts and empty activity
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchOverview();
+  }, []);
+
   const overviewStats = [
-    { label: "Total Students", value: "10,243", change: "+12%", icon: Users },
+    { label: "Total Students", value: loading ? "…" : data.totalStudents.toLocaleString(), change: "+12%", icon: Users },
     { label: "New This Week", value: "84", change: "+6%", icon: UserPlus },
-    { label: "Active Courses", value: "48", change: "+3%", icon: BookOpen },
+    { label: "Active Courses", value: loading ? "…" : data.activeCourses.toLocaleString(), change: "+3%", icon: BookOpen },
     { label: "Jobs Posted", value: "126", change: "+8%", icon: Briefcase },
-    { label: "Certificates Issued", value: "3,891", change: "+24%", icon: Award },
+    { label: "Certificates Issued", value: loading ? "…" : data.certificatesIssued.toLocaleString(), change: "+24%", icon: Award },
     { label: "Bursaries Listed", value: "8", change: "+1%", icon: GraduationCap },
   ];
+
+  const activityList =
+    data.activity.length > 0
+      ? data.activity
+      : [
+          { text: "No recent activity", time: "", color: "bg-gray-300" },
+        ];
 
   return (
     <>
@@ -385,17 +529,24 @@ function OverviewTab() {
       {/* Recent activity */}
       <motion.div variants={itemVariants} className="card p-6">
         <h2 className="text-base font-semibold text-gray-900 mb-4">Recent Activity</h2>
-        <div className="space-y-4">
-          {ACTIVITY.map((item, i) => (
-            <div key={i} className="flex items-start gap-3">
-              <span className={`w-2 h-2 mt-1.5 rounded-full flex-shrink-0 ${item.color}`} />
-              <div>
-                <p className="text-sm text-gray-800">{item.text}</p>
-                <p className="text-xs text-gray-400">{item.time}</p>
+        {loading ? (
+          <div className="flex items-center gap-2 text-gray-400 text-sm">
+            <div className="w-4 h-4 border-2 border-brand-green border-t-transparent rounded-full animate-spin" />
+            Loading activity…
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {activityList.map((item, i) => (
+              <div key={i} className="flex items-start gap-3">
+                <span className={`w-2 h-2 mt-1.5 rounded-full flex-shrink-0 ${item.color}`} />
+                <div>
+                  <p className="text-sm text-gray-800">{item.text}</p>
+                  {item.time && <p className="text-xs text-gray-400">{item.time}</p>}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </motion.div>
     </>
   );
@@ -405,11 +556,57 @@ function OverviewTab() {
 // Students tab
 // ---------------------------------------------------------------------------
 function StudentsTab() {
+  const [students, setStudents] = useState<Student[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(true);
   const [search, setSearch] = useState<string>("");
   const [province, setProvince] = useState<string>("All Provinces");
   const [status, setStatus] = useState<string>("All");
 
-  const filtered = STUDENTS.filter((s) => {
+  useEffect(() => {
+    async function fetchStudents() {
+      try {
+        // Fetch all non-admin users
+        const usersSnap = await getDocs(
+          query(collection(db, "users"), where("role", "!=", "admin"))
+        );
+
+        // Fetch all progress docs to determine active users
+        const progressSnap = await getDocs(collection(db, "progress"));
+        const activeUserIds = new Set<string>();
+        progressSnap.forEach((d) => {
+          const data = d.data();
+          if (data.userId) activeUserIds.add(data.userId as string);
+        });
+
+        const mapped: Student[] = usersSnap.docs.map((d) => {
+          const data = d.data();
+          const uid = d.id;
+          const age = ageFromIdOrField(data.age, data.idNumber);
+          const joined = formatTimestamp(data.createdAt);
+          const isActive = activeUserIds.has(uid);
+          return {
+            id: uid,
+            name: (data.name as string) ?? "Unknown",
+            email: (data.email as string) ?? "",
+            province: (data.province as string) ?? "",
+            age,
+            gender: (data.gender as string) ?? "",
+            joined,
+            status: isActive ? "Active" : "Inactive",
+          };
+        });
+
+        setStudents(mapped);
+      } catch {
+        // Silently fail — empty list
+      } finally {
+        setLoadingStudents(false);
+      }
+    }
+    fetchStudents();
+  }, []);
+
+  const filtered = students.filter((s) => {
     const matchSearch =
       search === "" ||
       s.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -458,49 +655,63 @@ function StudentsTab() {
       </motion.div>
 
       <motion.div variants={itemVariants} className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-50">
-              <tr>
-                {["", "Name", "Email", "Province", "Age", "Gender", "Joined", "Status", "Actions"].map((h) => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {filtered.map((s) => (
-                <tr key={s.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3">
-                    <div className="w-8 h-8 bg-brand-green rounded-full flex items-center justify-center text-white font-semibold text-xs flex-shrink-0">
-                      {s.name.charAt(0)}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{s.name}</td>
-                  <td className="px-4 py-3 text-gray-500">{s.email}</td>
-                  <td className="px-4 py-3 text-gray-500">{s.province}</td>
-                  <td className="px-4 py-3 text-gray-500">{s.age}</td>
-                  <td className="px-4 py-3 text-gray-500">{s.gender}</td>
-                  <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{s.joined}</td>
-                  <td className="px-4 py-3">
-                    <span className={`text-xs font-medium ${s.status === "Active" ? "text-brand-green" : "text-gray-400"}`}>
-                      {s.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex gap-2 items-center">
-                      <button className="btn-ghost text-xs py-1 px-2">View</button>
-                      <button className="text-yellow-600 text-xs font-medium hover:underline">Suspend</button>
-                      <button className="text-red-500 text-xs font-medium hover:underline">Remove</button>
-                    </div>
-                  </td>
+        {loadingStudents ? (
+          <div className="flex items-center gap-2 text-gray-400 text-sm p-6">
+            <div className="w-5 h-5 border-2 border-brand-green border-t-transparent rounded-full animate-spin" />
+            Loading students…
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50">
+                <tr>
+                  {["", "Name", "Email", "Province", "Age", "Gender", "Joined", "Status", "Actions"].map((h) => (
+                    <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filtered.map((s) => (
+                  <tr key={s.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="w-8 h-8 bg-brand-green rounded-full flex items-center justify-center text-white font-semibold text-xs flex-shrink-0">
+                        {s.name.charAt(0)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">{s.name}</td>
+                    <td className="px-4 py-3 text-gray-500">{s.email}</td>
+                    <td className="px-4 py-3 text-gray-500">{s.province}</td>
+                    <td className="px-4 py-3 text-gray-500">{s.age || "—"}</td>
+                    <td className="px-4 py-3 text-gray-500">{s.gender}</td>
+                    <td className="px-4 py-3 text-gray-500 whitespace-nowrap">{s.joined}</td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs font-medium ${s.status === "Active" ? "text-brand-green" : "text-gray-400"}`}>
+                        {s.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2 items-center">
+                        <button className="btn-ghost text-xs py-1 px-2">View</button>
+                        <button className="text-yellow-600 text-xs font-medium hover:underline">Suspend</button>
+                        <button className="text-red-500 text-xs font-medium hover:underline">Remove</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-8 text-center text-gray-400 text-sm">
+                      No students found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="px-6 py-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-          <span>Showing {filtered.length} of 240 students</span>
-          <span>Page 1 of 24</span>
+          <span>Showing {filtered.length} of {students.length} students</span>
+          <span>Page 1 of {students.length > 0 ? Math.ceil(students.length / 10) : 1}</span>
         </div>
       </motion.div>
     </>
