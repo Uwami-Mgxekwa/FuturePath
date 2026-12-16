@@ -247,29 +247,27 @@ export default function HomePage() {
           >
             {courses.map((course) => (
               <motion.div key={course.id} variants={itemVariants} className={course.span}>
-                <Link
-                  href="/courses"
-                  className="relative overflow-hidden rounded-2xl min-h-[200px] p-6 flex flex-col justify-end text-white group cursor-pointer hover:scale-[1.02] transition-transform duration-300 block"
-                  style={{ position: "relative" }}
-                >
-                  {/* Photo background */}
-                  <Image
-                    src={course.img}
-                    alt={course.name}
-                    fill
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    sizes="(max-width: 768px) 100vw, 50vw"
-                  />
-                  {/* Dark overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
-                  {/* Content */}
-                  <div className="relative z-10">
-                    <span className="inline-block text-xs font-semibold uppercase tracking-widest bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 mb-3 w-fit">
-                      {course.category}
-                    </span>
-                    <h3 className="text-xl font-semibold leading-tight" style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}>
-                      {course.name}
-                    </h3>
+                <Link href="/courses" className="block group">
+                  <div className="relative overflow-hidden rounded-2xl min-h-[200px] p-6 flex flex-col justify-end text-white cursor-pointer hover:scale-[1.02] transition-transform duration-300">
+                    {/* Photo background */}
+                    <Image
+                      src={course.img}
+                      alt={course.name}
+                      fill
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                    />
+                    {/* Dark overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+                    {/* Content */}
+                    <div className="relative z-10">
+                      <span className="inline-block text-xs font-semibold uppercase tracking-widest bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 mb-3 w-fit">
+                        {course.category}
+                      </span>
+                      <h3 className="text-xl font-semibold leading-tight" style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}>
+                        {course.name}
+                      </h3>
+                    </div>
                   </div>
                 </Link>
               </motion.div>
@@ -320,7 +318,7 @@ export default function HomePage() {
               },
             ].map((promise) => (
               <motion.div key={promise.title} variants={itemVariants}>
-                <div className="bg-[#dcefe3] p-3 rounded-xl w-12 h-12 flex items-center justify-center mb-5">
+                <div className="mb-5">
                   {promise.icon}
                 </div>
                 <h3 className="text-xl font-semibold text-[#101412] mb-3" style={{ fontFamily: "'SUSE', system-ui, sans-serif" }}>
