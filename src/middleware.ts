@@ -11,10 +11,8 @@ const protectedRoutes = [
   "/ask-ai",
   "/cv-builder",
   "/study-further",
+  "/admin", // admin is protected (must be logged in) but role check happens client-side
 ];
-
-// Routes that require admin role
-const adminRoutes = ["/admin"];
 
 // Routes only for unauthenticated users
 const authRoutes = ["/auth"];
@@ -26,13 +24,7 @@ export function middleware(request: NextRequest) {
     request.cookies.get("firebase-token")?.value ||
     request.cookies.get("__session")?.value;
 
-  const isAdmin = request.cookies.get("is-admin")?.value === "true";
-
   const isProtected = protectedRoutes.some(
-    (route) => pathname === route || pathname.startsWith(route + "/")
-  );
-
-  const isAdminRoute = adminRoutes.some(
     (route) => pathname === route || pathname.startsWith(route + "/")
   );
 
@@ -41,17 +33,10 @@ export function middleware(request: NextRequest) {
   );
 
   // Not logged in → redirect to auth
-  if ((isProtected || isAdminRoute) && !token) {
+  if (isProtected && !token) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth";
     url.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(url);
-  }
-
-  // Logged in but not admin → redirect to dashboard
-  if (isAdminRoute && token && !isAdmin) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
     return NextResponse.redirect(url);
   }
 
