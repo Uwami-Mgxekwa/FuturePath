@@ -3,6 +3,7 @@
 import { useState, Suspense } from "react";
 import { motion } from "framer-motion";
 import { Eye, EyeOff, Mail, Lock, User, Phone, MapPin, CreditCard, Calendar, ChevronDown } from "lucide-react";
+import PublicThemeReset from "@/components/PublicThemeReset";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -191,6 +192,7 @@ function AuthPageInner() {
 
   return (
     <div className="min-h-screen w-screen bg-white relative">
+      <PublicThemeReset />
 
       {/* ══════════════ MOBILE LAYOUT (hidden on md+) ══════════════ */}
       <div className="flex flex-col md:hidden min-h-screen px-6 py-10">
