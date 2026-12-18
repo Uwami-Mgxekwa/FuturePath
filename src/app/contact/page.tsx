@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import PublicThemeReset from "@/components/PublicThemeReset";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -82,6 +83,7 @@ export default function ContactPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F4F1]" style={{ fontFamily: "'Golos Text', system-ui, sans-serif" }}>
+      <PublicThemeReset />
       <Navbar />
 
       <main className="flex-1">

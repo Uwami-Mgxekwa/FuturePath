@@ -19,6 +19,7 @@ const itemVariants = {
 export default function AboutPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F3F4F1]" style={{ fontFamily: "'Golos Text', system-ui, sans-serif" }}>
+      <PublicThemeReset />
       <Navbar />
 
       {/* ===== 1. Photo hero ===== */}
